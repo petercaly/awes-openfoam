@@ -1,0 +1,157 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solvers
+{
+    // Pressure solver
+    p
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-8;
+        relTol          0.01;
+    }
+
+    pFinal
+    {
+        $p;
+        relTol          0;
+    }
+
+    pcorr
+    {
+        $p;
+        tolerance       1e-5;
+        relTol          0;
+    }
+
+    pcorrFinal
+    {
+        $pcorr;
+        relTol          0;
+    }
+
+    // Velocity solver
+    U
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-8;
+        relTol          0.1;
+    }
+
+    UFinal
+    {
+        $U;
+        relTol          0;
+    }
+
+    // Turbulence kinetic energy
+    k
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-8;
+        relTol          0.1;
+    }
+
+    kFinal
+    {
+        $k;
+        relTol          0;
+    }
+
+    // Specific dissipation rate
+    omega
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-8;
+        relTol          0.1;
+    }
+
+    omegaFinal
+    {
+        $omega;
+        relTol          0;
+    }
+
+    // Overset zone identification field
+    zoneID
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-8;
+        relTol          0;
+    }
+
+    // Cell type field (overset)
+    cellTypes
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-8;
+        relTol          0;
+    }
+
+    // Mesh phi for moving mesh
+    Phi
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-8;
+        relTol          0;
+    }
+}
+
+PIMPLE
+{
+    // Number of outer PIMPLE iterations (coupling between pressure and velocity)
+    nOuterCorrectors    2;
+
+    // Number of inner pressure correctors per outer iteration
+    nCorrectors         1;
+
+    // Number of non-orthogonal correctors
+    nNonOrthogonalCorrectors    1;
+
+    // Relaxation factors for steady-state iterations within PIMPLE
+    momentumPredictor   yes;
+
+    // Overset options
+    oversetAdjustPhi    yes;
+
+    // Relaxation factors (optional, helps convergence)
+    relaxationFactors
+    {
+        equations
+        {
+            U           0.9;
+            k           0.9;
+            omega       0.9;
+        }
+    }
+}
+
+relaxationFactors
+{
+    equations
+    {
+        ".*"    1;
+    }
+}
+
+// ************************************************************************* //

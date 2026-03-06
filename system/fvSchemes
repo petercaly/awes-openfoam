@@ -1,0 +1,84 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSchemes;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ddtSchemes
+{
+    default         Euler;
+}
+
+gradSchemes
+{
+    default         Gauss linear;
+    grad(U)         Gauss linear;
+    grad(p)         Gauss linear;
+}
+
+divSchemes
+{
+    default         none;
+
+    // Convective flux for velocity - linearUpwind for stability with accuracy
+    div(phi,U)      Gauss linearUpwind grad(U);
+
+    // Turbulence quantities
+    div(phi,k)      Gauss linearUpwind grad(k);
+    div(phi,omega)  Gauss linearUpwind grad(omega);
+
+    // Stress tensor (viscous + turbulent)
+    div((nuEff*dev(T(grad(U)))))   Gauss linear;
+    div((nu*dev(T(grad(U)))))      Gauss linear;
+}
+
+laplacianSchemes
+{
+    default         Gauss linear corrected;
+}
+
+interpolationSchemes
+{
+    default         linear;
+
+    // Overset interpolation scheme
+    interpolate(HbyA) oversetLinear;
+}
+
+snGradSchemes
+{
+    default         corrected;
+}
+
+fluxRequired
+{
+    default         no;
+    p               ;
+    pcorr           ;
+    Phi             ;
+}
+
+oversetInterpolation
+{
+    method          inverseDistance;
+    // Number of donor candidates per direction
+    searchBoxDivisions  (2 2 2);
+}
+
+oversetInterpolationSuppressed
+{
+    grad(p)         ;
+    ddtCorr(U,phi,phiCorr)  ;
+}
+
+// ************************************************************************* //

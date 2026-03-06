@@ -1,0 +1,65 @@
+#!/bin/bash
+#------------------------------------------------------------------------------
+# Allclean - Cleanup script for AWES OpenFOAM simulation
+#
+# Removes all generated files and directories, resetting the case
+# to its initial state (only source files remain).
+#
+# Usage:
+#   ./Allclean
+#------------------------------------------------------------------------------
+
+# Script directory (case root)
+CASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$CASE_DIR"
+
+echo "Cleaning AWES OpenFOAM case..."
+
+# Remove generated time directories (all except 0/)
+for dir in [1-9] [1-9][0-9] [1-9][0-9][0-9] 0.[0-9]*; do
+    if [ -d "$dir" ]; then
+        echo "  Removing time directory: $dir"
+        rm -rf "$dir"
+    fi
+done
+
+# Remove parallel processor directories
+for dir in processor*; do
+    if [ -d "$dir" ]; then
+        echo "  Removing: $dir"
+        rm -rf "$dir"
+    fi
+done
+
+# Remove generated mesh (but keep system/ and constant/ source files)
+rm -rf constant/polyMesh
+
+# Remove component mesh working directory
+if [ -d "component" ]; then
+    echo "  Removing component mesh directory..."
+    rm -rf component
+fi
+
+# Remove log files
+for logfile in log.*; do
+    if [ -f "$logfile" ]; then
+        rm -f "$logfile"
+    fi
+done
+
+# Remove postProcessing results
+if [ -d "postProcessing" ]; then
+    echo "  Removing postProcessing results..."
+    rm -rf postProcessing
+fi
+
+# Remove ParaView case files
+rm -f *.foam *.OpenFOAM
+
+# Remove snappyHexMesh generated files in constant/
+rm -rf constant/extendedFeatureEdgeMesh
+rm -f constant/triSurface/*.eMesh
+rm -f constant/triSurface/*.obj
+
+echo "Case cleaned successfully."
+echo "Run ./Allrun to regenerate."

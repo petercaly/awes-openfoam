@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+defaultFieldValues
+(
+    volScalarFieldValue zoneID 0
+);
+
+regions
+(
+    // Component mesh zone: the cells belonging to the kite mesh region
+    // After mergeMeshes, cells in the component (around kite at z~100)
+    // are assigned zoneID = 1
+    cellToCell
+    {
+        set componentZone;
+
+        fieldValues
+        (
+            volScalarFieldValue zoneID 1
+        );
+    }
+);
+
+// ************************************************************************* //

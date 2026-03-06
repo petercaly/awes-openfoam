@@ -1,0 +1,57 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+actions
+(
+    // Create the background mesh cell zone
+    {
+        name    backgroundZone;
+        type    cellSet;
+        action  new;
+        source  boxToCell;
+        box     (-200 -200 -50) (300 200 250);
+    }
+
+    // Create the component mesh zone:
+    // After mergeMeshes, component cells are located at original positions
+    // (offset by 100 m in z from the component block origin at (0,0,100))
+    {
+        name    componentZone;
+        type    cellSet;
+        action  new;
+        source  boxToCell;
+        box     (-3 -2 98) (3 2 102);
+    }
+
+    // Convert cell sets to cell zones for overset
+    {
+        name    backgroundZone;
+        type    cellZoneSet;
+        action  new;
+        source  setToCellZone;
+        set     backgroundZone;
+    }
+
+    {
+        name    componentZone;
+        type    cellZoneSet;
+        action  new;
+        source  setToCellZone;
+        set     componentZone;
+    }
+);
+
+// ************************************************************************* //

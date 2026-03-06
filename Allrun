@@ -1,0 +1,174 @@
+#!/bin/bash
+#------------------------------------------------------------------------------
+# Allrun - Complete run script for AWES OpenFOAM overset simulation
+#
+# Simulates a rigid kite/wing (AWES) with 6DoF rigid body motion and
+# overset (Chimera) mesh technique using overPimpleDyMFoam.
+#
+# Usage:
+#   ./Allrun          - Run in serial
+#   ./Allrun -parallel - Run in parallel (4 processors)
+#
+# Requirements:
+#   - OpenFOAM v2312 or later (ESI/OpenCFD)
+#   - Source OpenFOAM environment before running:
+#       source /usr/lib/openfoam/openfoam2312/etc/bashrc
+#       (path may vary by installation)
+#------------------------------------------------------------------------------
+
+# Exit on errors
+set -e
+
+# Source OpenFOAM environment if not already loaded
+if [ -z "$WM_PROJECT" ]; then
+    echo "WARNING: OpenFOAM environment not sourced."
+    echo "Please source your OpenFOAM bashrc before running."
+    echo "Example: source /usr/lib/openfoam/openfoam2312/etc/bashrc"
+    echo ""
+    echo "Attempting to source default location..."
+    FOAM_INST_DIRS="/usr/lib/openfoam/openfoam2312 /opt/openfoam/openfoam2312 /opt/OpenFOAM/OpenFOAM-v2312"
+    for d in $FOAM_INST_DIRS; do
+        if [ -f "$d/etc/bashrc" ]; then
+            source "$d/etc/bashrc"
+            break
+        fi
+    done
+fi
+
+# Script directory (case root)
+CASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$CASE_DIR"
+
+# Parse arguments
+PARALLEL=false
+NPROCS=4
+for arg in "$@"; do
+    case $arg in
+        -parallel)
+            PARALLEL=true
+            ;;
+        -np=*)
+            NPROCS="${arg#*=}"
+            ;;
+    esac
+done
+
+echo "========================================================"
+echo "  AWES OpenFOAM Simulation"
+echo "  Solver: overPimpleDyMFoam"
+echo "  Parallel: $PARALLEL (${NPROCS} processors)"
+echo "========================================================"
+
+# ----------------------------------------------------------------------------
+# Step 0: Clean previous results (keep 0/ directory)
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 0: Cleaning previous results..."
+foamCleanTutorials 2>/dev/null || true
+rm -rf processor* 1 2 3 4 5 6 7 8 9 10
+rm -rf log.* postProcessing
+
+# ----------------------------------------------------------------------------
+# Step 1: Generate background mesh with blockMesh
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 1: Generating background mesh (blockMesh)..."
+blockMesh -dict system/blockMeshDict 2>&1 | tee log.blockMesh
+echo "  Background mesh generated."
+
+# ----------------------------------------------------------------------------
+# Step 2: Generate component mesh (for kite)
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 2: Generating component mesh..."
+
+# Create component mesh directory
+mkdir -p component
+cp -r constant component/
+cp -r system component/
+cp -r 0 component/
+
+# Override blockMeshDict with component blockMeshDict
+cp system/component/blockMeshDict component/system/blockMeshDict
+
+# Run blockMesh for component
+(cd component && blockMesh -dict system/blockMeshDict 2>&1 | tee ../log.blockMesh.component)
+echo "  Component base mesh generated."
+
+# ----------------------------------------------------------------------------
+# Step 3: Extract surface features for snappyHexMesh
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 3: Extracting surface features..."
+(cd component && surfaceFeatureExtract 2>&1 | tee ../log.surfaceFeatureExtract)
+echo "  Surface features extracted."
+
+# ----------------------------------------------------------------------------
+# Step 4: Run snappyHexMesh on component mesh
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 4: Running snappyHexMesh on component mesh..."
+(cd component && snappyHexMesh -overwrite 2>&1 | tee ../log.snappyHexMesh)
+echo "  Component mesh snapped around kite geometry."
+
+# ----------------------------------------------------------------------------
+# Step 5: Merge background and component meshes
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 5: Merging background and component meshes..."
+# Translate component mesh to kite operating position (0, 0, 100)
+mergeMeshes . component -addRegion -translate "(0 0 100)" -overwrite 2>&1 | tee log.mergeMeshes
+echo "  Meshes merged."
+
+# ----------------------------------------------------------------------------
+# Step 6: Create cell zones for overset
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 6: Creating cell zones with topoSet..."
+topoSet 2>&1 | tee log.topoSet
+echo "  Cell zones created."
+
+# ----------------------------------------------------------------------------
+# Step 7: Set zoneID field values
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 7: Setting zoneID field values..."
+setFields 2>&1 | tee log.setFields
+echo "  ZoneID field set."
+
+# ----------------------------------------------------------------------------
+# Step 8: Check mesh quality
+# ----------------------------------------------------------------------------
+echo ""
+echo "Step 8: Checking mesh quality..."
+checkMesh 2>&1 | tee log.checkMesh
+echo "  Mesh check complete."
+
+# ----------------------------------------------------------------------------
+# Step 9: Run the solver
+# ----------------------------------------------------------------------------
+echo ""
+if [ "$PARALLEL" = true ]; then
+    echo "Step 9: Decomposing mesh for parallel run (${NPROCS} processors)..."
+    decomposePar -force 2>&1 | tee log.decomposePar
+    echo "  Mesh decomposed."
+
+    echo ""
+    echo "Step 9b: Running overPimpleDyMFoam in parallel..."
+    mpirun -np ${NPROCS} overPimpleDyMFoam -parallel 2>&1 | tee log.overPimpleDyMFoam
+
+    echo ""
+    echo "Step 9c: Reconstructing parallel results..."
+    reconstructPar 2>&1 | tee log.reconstructPar
+    echo "  Results reconstructed."
+else
+    echo "Step 9: Running overPimpleDyMFoam (serial)..."
+    overPimpleDyMFoam 2>&1 | tee log.overPimpleDyMFoam
+fi
+
+echo ""
+echo "========================================================"
+echo "  Simulation complete!"
+echo "  Results are in time directories (0.5, 1.0, ..., 10.0)"
+echo "  To visualize: paraFoam -touchAll && paraview case.foam"
+echo "========================================================"
