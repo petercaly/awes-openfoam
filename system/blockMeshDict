@@ -1,0 +1,105 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Background mesh for overset simulation
+// Domain: x(-200,300) y(-200,200) z(-50,250)
+// Wind blows in the +x direction at 10 m/s
+// Kite operates near (0, 0, 100)
+
+scale   1;
+
+vertices
+(
+    (-200 -200  -50)    // 0
+    ( 300 -200  -50)    // 1
+    ( 300  200  -50)    // 2
+    (-200  200  -50)    // 3
+    (-200 -200  250)    // 4
+    ( 300 -200  250)    // 5
+    ( 300  200  250)    // 6
+    (-200  200  250)    // 7
+);
+
+blocks
+(
+    // Single block covering the full domain
+    // Resolution: 50 x 40 x 30 cells (coarse background mesh)
+    // Finer resolution near the kite region is handled by snappyHexMesh
+    hex (0 1 2 3 4 5 6 7) (50 40 30) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type    patch;
+        faces
+        (
+            (0 4 7 3)
+        );
+    }
+
+    outlet
+    {
+        type    patch;
+        faces
+        (
+            (1 2 6 5)
+        );
+    }
+
+    bottom
+    {
+        type    wall;
+        faces
+        (
+            (0 1 2 3)
+        );
+    }
+
+    top
+    {
+        type    patch;
+        faces
+        (
+            (4 5 6 7)
+        );
+    }
+
+    front
+    {
+        type    patch;
+        faces
+        (
+            (0 1 5 4)
+        );
+    }
+
+    back
+    {
+        type    patch;
+        faces
+        (
+            (3 7 6 2)
+        );
+    }
+);
+
+// ************************************************************************* //

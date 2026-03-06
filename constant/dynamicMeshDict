@@ -1,0 +1,112 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      dynamicMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dynamicFvMesh   dynamicOversetFvMesh;
+
+solver          sixDoFRigidBodyMotion;
+
+sixDoFRigidBodyMotionCoeffs
+{
+    // Kite physical properties
+    // Mass: 20 kg
+    // Dimensions: 3 m span (y) x 0.5 m chord (x) x 0.05 m thickness (z)
+    // Moment of inertia for a solid rectangular box:
+    //   Ixx = m/12*(W^2 + H^2) = 20/12*(3^2 + 0.05^2) = 15.004 kg.m^2
+    //   Iyy = m/12*(L^2 + H^2) = 20/12*(0.5^2 + 0.05^2) = 0.421 kg.m^2
+    //   Izz = m/12*(L^2 + W^2) = 20/12*(0.5^2 + 3^2)   = 15.417 kg.m^2
+
+    mass            20;
+
+    centreOfMass    (0 0 100);
+
+    momentOfInertia (15.004 0.421 15.417);
+
+    velocity        (0 0 0);
+
+    angularMomentum (0 0 0);
+
+    orientation
+    (
+        1 0 0
+        0 1 0
+        0 0 1
+    );
+
+    // Acceleration relaxation for numerical stability
+    accelerationRelaxation  0.7;
+    accelerationDamping     0.9;
+
+    // Newmark time integration coefficients
+    report          on;
+    reportToFile    on;
+
+    solver
+    {
+        type    Newmark;
+    }
+
+    constraints
+    {
+        // Constrain the kite to move in the x-z plane for 2.5D crosswind motion
+        // Remove this constraint to allow full 3D motion
+        // planeConstraint
+        // {
+        //     sixDoFRigidBodyMotionConstraint   plane;
+        //     normal   (0 1 0);
+        // }
+    }
+
+    restraints
+    {
+        // Tether modeled as a linear spring-damper
+        // Anchor at ground station origin (0 0 0)
+        // Stiffness: 5000 N/m, Damping: 50 Ns/m
+        tether
+        {
+            sixDoFRigidBodyMotionRestraint   linearSpring;
+
+            // Attachment point on kite body in body-local frame.
+            // (0 0 0) = body frame origin, which coincides with centre of mass.
+            anchor          (0 0 0);
+
+            // Anchor point in world frame (ground station)
+            refAttachmentPt (0 0 0);
+
+            // Natural length: tether length = 100 m
+            restLength      100;
+
+            // Spring stiffness [N/m]
+            stiffness       5000;
+
+            // Damping coefficient [Ns/m]
+            damping         50;
+        }
+    }
+}
+
+// Overset mesh motion settings
+dynamicOversetFvMeshCoeffs
+{
+    cellCellStencil    inverseDistance;
+
+    // Relaxation for hole connectivity
+    holeLayers      3;
+
+    // Optional: donor tolerance for interpolation
+    // donorTolerance  0.05;
+}
+
+// ************************************************************************* //

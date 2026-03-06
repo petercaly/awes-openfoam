@@ -1,0 +1,72 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      nut;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 2 -1 0 0 0 0];
+
+// nut_0 = Cmu * k / omega = 0.09 * 0.375 / 32 ≈ 1.055e-3 m^2/s
+internalField   uniform 1.055e-3;
+
+boundaryField
+{
+    inlet
+    {
+        type            calculated;
+        value           uniform 1.055e-3;
+    }
+
+    outlet
+    {
+        type            calculated;
+        value           uniform 1.055e-3;
+    }
+
+    top
+    {
+        type            calculated;
+        value           uniform 1.055e-3;
+    }
+
+    bottom
+    {
+        type            calculated;
+        value           uniform 1.055e-3;
+    }
+
+    front
+    {
+        type            calculated;
+        value           uniform 1.055e-3;
+    }
+
+    back
+    {
+        type            calculated;
+        value           uniform 1.055e-3;
+    }
+
+    kite
+    {
+        type            nutkWallFunction;
+        value           uniform 0;
+    }
+
+    overset
+    {
+        type            overset;
+    }
+}
+
+// ************************************************************************* //
